@@ -9,7 +9,7 @@ import (
 
 const (
 	WordSize    = 64              // we're using uint64, so there are 64 bits per word
-	Size        = 128             // should be divisible by WordSize (64 bits)
+	Size        = 128             // should be divisible by WordSize (64 bits) (KEEP AS POWER OF 2 FOR BETTER BIT OPERATIONS)
 	WordsPerRow = Size / WordSize // given a grid of Size, how many 64 bit sections are there
 	TotalWords  = Size * WordsPerRow
 )
@@ -32,16 +32,9 @@ func NewRandomBoard(density float64) *Board {
 }
 
 func (b *Board) Get(x, y int) bool {
-	/*
-		Consider looking into bit operations if we know Size is a power of 2 here instead. it would be faster than %
-		x &= (Size - 1)
-
-		Futher consideration for bulk-neighbor computation is apparently possible
-		- look up conway bitboard algorithms for details on how it could be possible to implement
-	*/
-	// Toroidal board wraps around
-	x = ((x % Size) + Size) % Size
-	y = ((y % Size) + Size) % Size
+	// toroidal wrap around using 2's compliment
+	x &= (Size - 1)
+	y &= (Size - 1)
 
 	rowStart := y * WordsPerRow
 	wordIdx := rowStart + (x / WordSize)
@@ -59,9 +52,9 @@ func (b *Board) Get(x, y int) bool {
 }
 
 func (b *Board) Set(x, y int, alive bool) {
-	// Toroidal board wraps around (see notes in Get for futher optimization)
-	x = ((x % Size) + Size) % Size
-	y = ((y % Size) + Size) % Size
+	// NOTE: this only works if Size is a power of 2
+	x &= (Size - 1)
+	y &= (Size - 1)
 
 	rowStart := y * WordsPerRow
 	wordIdx := rowStart + (x / WordSize)
@@ -84,34 +77,4 @@ func (b *Board) Hash() uint64 {
 	// once again, this works until boards get too big to fit into cpu, then it's worth investigating into other solutions
 	byteSlice := unsafe.Slice((*byte)(unsafe.Pointer(&b.Data[0])), totalBytes)
 	return xxhash.Sum64(byteSlice)
-}
-
-// next generation stepping using toroidal conway rules
-// see notes in Get function for possible optimizations in steps if board size is a power of 2
-func (b *Board) Step() *Board {
-	// next board starts empty, no need to "turn off" any cells, only turn on cells we need
-	next := &Board{}
-	for y := 0; y < Size; y++ {
-		for x := 0; x < Size; x++ {
-			neighbors := 0
-			// count 8 neighbors
-			for dy := -1; dy <= 1; dy++ {
-				for dx := -1; dx <= 1; dx++ {
-					if dx == 0 && dy == 0 {
-						continue // self-cell
-					}
-					if b.Get(x+dx, y+dy) {
-						neighbors++
-					}
-				}
-			}
-			isAlive := b.Get(x, y)
-			if isAlive && (neighbors == 2 || neighbors == 3) {
-				next.Set(x, y, true)
-			} else if !isAlive && neighbors == 3 {
-				next.Set(x, y, true)
-			}
-		}
-	}
-	return next
 }
