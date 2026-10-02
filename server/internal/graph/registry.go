@@ -34,7 +34,7 @@ func NewRegistry() *Registry {
 
 func (r *Registry) Exists(hash uint64) bool {
 	r.mu.RLock()
-	defer r.mu.Unlock()
+	defer r.mu.RUnlock()
 	_, found := r.Nodes[hash]
 	return found
 }
@@ -50,7 +50,7 @@ func (r *Registry) lockedGetOrCreateNode(hash uint64) *Node {
 }
 
 // given a path with full RLE for start/end nodes as well as giving the length of the cycle (period)
-func (r *Registry) addTrajectory(path []uint64, seedRLE string, cyclePeriod int, terminalRLE string) {
+func (r *Registry) AddTrajectory(path []uint64, seedRLE string, cyclePeriod int, terminalRLE string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 

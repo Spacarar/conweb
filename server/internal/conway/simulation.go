@@ -19,7 +19,7 @@ func (sim *Simulation) Current() *Board {
 	return sim.current
 }
 
-func (sim *Simulation) Step() {
+func (sim *Simulation) Step() *Board {
 	clear(sim.next.Data[:])
 	curr := sim.current
 	next := sim.next
@@ -49,4 +49,16 @@ func (sim *Simulation) Step() {
 
 	// pointer swap, we've setup next, it's now current
 	sim.current, sim.next = sim.next, sim.current
+
+	// return this so we don't have to spend 2 lines asking for the new board immediately after
+	return sim.current
+}
+
+// helper funcs since we only ever interact with current grid these are shorter than sim.Current().XYZ()
+func (sim *Simulation) GetRLE() string {
+	return sim.current.ToRLE()
+}
+
+func (sim *Simulation) GetHash() uint64 {
+	return sim.current.Hash()
 }
