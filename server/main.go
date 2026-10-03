@@ -2,9 +2,11 @@ package main
 
 import (
 	"fmt"
+	"runtime"
+	"sync"
+	"sync/atomic"
 	"time"
 
-	"conweb/internal/conway"
 	"conweb/internal/graph"
 )
 
@@ -12,62 +14,59 @@ func main() {
 	reg := graph.NewRegistry()
 	numSeeds := 500
 	maxStepsPerSeed := 100_000
+	numWorkers := runtime.NumCPU() - 2
 
-	fmt.Printf("Starting Conweb simulation on %d seeds. Max steps %d", numSeeds, maxStepsPerSeed)
+	fmt.Printf("Starting Conweb on %d seeds across %d CPU workers (Max steps: %d)...\n",
+		numSeeds, numWorkers, maxStepsPerSeed)
 	startTime := time.Now()
 
-	// TODO: prefill the universe with a special node for the empty state could be useful to mark
+	// Channel for distributing work
+	jobs := make(chan int, numSeeds)
+	var wg sync.WaitGroup
+	var totalGenerations atomic.Uint64
 
-	for seedIdx := 0; seedIdx < numSeeds; seedIdx++ {
-		fmt.Printf("Seed %d Running:", seedIdx)
-		sim := conway.NewSimulation(0.28)
-		seedRLE := sim.GetRLE()
+	// Launch worker pool
+	for w := 0; w < numWorkers; w++ {
+		wg.Add(1)
+		go func(workerID int) {
+			defer wg.Done()
+			for seedIdx := range jobs {
+				// Run the seed simulation
+				res := runSeed(seedIdx, maxStepsPerSeed, reg)
 
-		var trajectory []uint64
-		orderInSeed := make(map[uint64]int) // hash -> step index
+				totalGenerations.Add(uint64(res.StepsTaken))
 
-		current := sim.Current()
-		currentHash := current.Hash()
+				// Commit to global registry
+				reg.AddTrajectory(res.Trajectory, res.SeedRLE, res.Period, res.TerminalRLE)
 
-		trajectory = append(trajectory, currentHash)
-		orderInSeed[currentHash] = 0
-
-		period := 0 // this should only stay zero if we hit max steps without reaching the end
-
-		var terminalRLE string
-
-		for step := 1; step <= maxStepsPerSeed; step++ {
-			nextBoard := sim.Step()
-			nextHash := nextBoard.Hash()
-
-			// the universe saw this hash already
-			if reg.Exists(nextHash) {
-				trajectory = append(trajectory, nextHash)
-				fmt.Printf(" Merged with existing web at step %d\n", step)
-				break
+				// Log outcomes
+				if res.Merged {
+					fmt.Printf("[Worker %d] Seed %d: Merged at step %d\n", workerID, res.SeedIdx, res.StepsTaken)
+				} else if res.Period > 0 {
+					// fmt.Printf("[Worker %d] Seed %d: Found root (Step: %d, Period: %d)\n",
+					// workerID, res.SeedIdx, res.StepsTaken, res.Period)
+					if res.Period > 2 {
+						fmt.Printf("\nHigher period pattern (Period %d):\n%s\n\n", res.Period, res.TerminalRLE)
+					}
+				}
 			}
-
-			// we hit something within our current run: figure out the loop
-			if loopStartStep, found := orderInSeed[nextHash]; found {
-				period = step - loopStartStep
-				terminalRLE = nextBoard.ToRLE()
-				trajectory = append(trajectory, nextHash)
-				fmt.Printf(" Found root on own seed (AtStep: %d Period: %d)\n", step, period)
-				break
-			}
-
-			// nothing found yet
-			orderInSeed[nextHash] = step
-			trajectory = append(trajectory, nextHash)
-			current = nextBoard
-		}
-
-		// done processing seed, commit trajectory to registry
-		reg.AddTrajectory(trajectory, seedRLE, period, terminalRLE)
-		if period > 2 {
-			fmt.Printf("\n\n%s\n\n", terminalRLE)
-		}
+		}(w)
 	}
 
-	fmt.Printf("\nDone in %s! Total unique states mapped: %d, Total Edges %d\n", time.Since(startTime), len(reg.Nodes), len(reg.Edges))
+	// Feed all the seed indices to the workers
+	for seedIdx := 0; seedIdx < numSeeds; seedIdx++ {
+		jobs <- seedIdx
+	}
+	close(jobs)
+
+	// Wait for all workers to finish
+	wg.Wait()
+	elapsed := time.Since(startTime)
+
+	gens := totalGenerations.Load()
+	rate := float64(gens) / elapsed.Seconds()
+
+	fmt.Printf("\nDone in %s!\n", elapsed)
+	fmt.Printf("Total Steps Evaluated: %d (%.0f steps/sec)\n", gens, rate)
+	fmt.Printf("Total unique states mapped: %d, Total Edges: %d\n", len(reg.Nodes), len(reg.Edges))
 }
