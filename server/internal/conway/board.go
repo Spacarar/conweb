@@ -4,13 +4,15 @@ import (
 	"math/rand"
 	"unsafe"
 
+	"conweb/internal/config"
+
 	"github.com/cespare/xxhash/v2"
 )
 
 const (
-	WordSize    = 64              // we're using uint64, so there are 64 bits per word
-	Size        = 128             // should be divisible by WordSize (64 bits) (KEEP AS POWER OF 2 FOR BETTER BIT OPERATIONS)
-	WordsPerRow = Size / WordSize // given a grid of Size, how many 64 bit sections are there
+	WordSize    = 64               // we're using uint64, so there are 64 bits per word
+	Size        = config.BoardSize // should be divisible by WordSize (64 bits) (KEEP AS POWER OF 2 FOR BETTER BIT OPERATIONS)
+	WordsPerRow = Size / WordSize  // given a grid of Size, how many 64 bit sections are there
 	TotalWords  = Size * WordsPerRow
 )
 
