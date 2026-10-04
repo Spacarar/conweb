@@ -30,9 +30,27 @@ func main() {
 		wg.Add(1)
 		go func(workerID int) {
 			defer wg.Done()
+			// allocate the trajectory buffer once per-worker to stop the need for allocation every seed
+			seenBuffer := make(map[uint64]int, 8192)
+			batch := make([]graph.SeedResult, 0, config.BatchSize)
+
 			for seedIdx := range jobs {
-				stepsTaken := graph.RunSeedWithWorker(workerID, seedIdx, reg)
-				totalGenerations.Add(uint64(stepsTaken))
+				clear(seenBuffer)
+
+				res := graph.RunSeed(seedIdx, seenBuffer)
+				totalGenerations.Add(uint64(res.StepsTaken))
+
+				batch = append(batch, res)
+
+				// flush when batch is full
+				if len(batch) >= config.BatchSize {
+					reg.BatchRecordResult(batch)
+					batch = batch[:0] // reset length, keep capacity
+				}
+			}
+
+			if len(batch) > 0 {
+				reg.BatchRecordResult(batch)
 			}
 		}(w)
 	}
@@ -49,8 +67,10 @@ func main() {
 
 	gens := totalGenerations.Load()
 	rate := float64(gens) / elapsed.Seconds()
+	rateWorker := rate / float64(numWorkers)
 
 	fmt.Printf("\nDone in %s!\n", elapsed)
-	fmt.Printf("Total Steps Evaluated: %d (%.0f steps/sec)\n", gens, rate)
-	fmt.Printf("Total unique states mapped: %d\n", len(reg.Nodes))
+	fmt.Printf("Total Steps Evaluated: %d (%.0f steps/sec, %.0f steps/sec/worker)\n", gens, rate, rateWorker)
+	fmt.Printf("Unique Roots Discovered: %d\n", len(reg.Roots))
+	fmt.Printf("Total Seeds: %d\n", len(reg.Seeds))
 }
