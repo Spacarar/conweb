@@ -14,6 +14,7 @@ import (
 func main() {
 	reg := graph.NewRegistry()
 	numWorkers := runtime.NumCPU() - 2
+	// numWorkers :=  1
 
 	fmt.Printf("Starting Conweb on %d seeds across %d CPU workers (Max steps: %d)...\n",
 		config.RunSeeds, numWorkers, config.MaxSteps)
@@ -51,5 +52,5 @@ func main() {
 
 	fmt.Printf("\nDone in %s!\n", elapsed)
 	fmt.Printf("Total Steps Evaluated: %d (%.0f steps/sec)\n", gens, rate)
-	fmt.Printf("Total unique states mapped: %d, Total Edges: %d\n", len(reg.Nodes), len(reg.Edges))
+	fmt.Printf("Total unique states mapped: %d\n", len(reg.Nodes))
 }
