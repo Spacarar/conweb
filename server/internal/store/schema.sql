@@ -3,6 +3,7 @@ PRAGMA synchronous = NORMAL; -- could change to OFF for slightly improved speeds
 PRAGMA busy_timeout = 5000;
 PRAGMA foreign_keys = ON;
 
+-- these actually seem to slow things down when I was just trying them out? as well as sync-off?
 -- PRAGMA cache_size = -64000; -- Use ~64MB of RAM for the page cache
 -- PRAGMA temp_store = MEMORY; -- Keep temporary tables/indices in memory
 
