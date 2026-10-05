@@ -1,0 +1,123 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	_ "embed"
+	"fmt"
+
+	"conweb/internal/conway"
+
+	_ "modernc.org/sqlite"
+)
+
+//go:embed schema.sql
+var schemaSQL string
+
+type Store struct {
+	db *sql.DB
+}
+
+func Open(dbPath string) (*Store, error) {
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to open sqlite database: %w", err)
+	}
+
+	db.SetMaxOpenConns(1)
+
+	if err := db.Ping(); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("failed to ping sqlite database: %w", err)
+	}
+
+	if _, err := db.Exec(schemaSQL); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("failed to execute schema: %w", err)
+	}
+
+	return &Store{db: db}, nil
+}
+
+func (s *Store) Close() error {
+	return s.db.Close()
+}
+
+func (s *Store) RecordBatch(ctx context.Context, batch []conway.SeedResult) error {
+	if len(batch) == 0 {
+		return nil
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to begin tx: %w", err)
+	}
+	defer tx.Rollback()
+
+	// Prepared upsert for roots
+	rootStmt, err := tx.PrepareContext(ctx, `
+		INSERT INTO roots (hash, rle, period, hits, min_steps, max_steps)
+		VALUES (?, ?, ?, 1, ?, ?)
+		ON CONFLICT(hash) DO UPDATE SET
+			hits = hits + 1,
+			min_steps = MIN(min_steps, excluded.min_steps),
+			max_steps = MAX(max_steps, excluded.max_steps);
+	`)
+	if err != nil {
+		return fmt.Errorf("failed to prepare root stmt: %w", err)
+	}
+	defer rootStmt.Close()
+
+	// Prepared insert for seeds
+	seedStmt, err := tx.PrepareContext(ctx, `
+		INSERT OR IGNORE INTO seeds (hash, rle, root_hash, steps_to_root)
+		VALUES (?, ?, ?, ?);
+	`)
+	if err != nil {
+		return fmt.Errorf("failed to prepare seed stmt: %w", err)
+	}
+	defer seedStmt.Close()
+
+	// Execute all items in batch
+	for _, res := range batch {
+		// Roots table upsert
+		_, err := rootStmt.ExecContext(ctx,
+			int64(res.RootHash),
+			res.RootRLE,
+			res.Period,
+			res.StepsTaken,
+			res.StepsTaken,
+		)
+		if err != nil {
+			return fmt.Errorf("failed to exec root stmt: %w", err)
+		}
+
+		// Seeds table insert
+		_, err = seedStmt.ExecContext(ctx,
+			int64(res.SeedHash),
+			res.SeedRLE,
+			int64(res.RootHash),
+			res.StepsTaken,
+		)
+		if err != nil {
+			return fmt.Errorf("failed to exec seed stmt: %w", err)
+		}
+	}
+
+	return tx.Commit()
+}
+
+// Stats returns total root and seed counts stored in the database.
+func (s *Store) Stats(ctx context.Context) (rootsCount int, seedsCount int, err error) {
+	err = s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM roots").Scan(&rootsCount)
+	if err != nil {
+		return 0, 0, fmt.Errorf("failed to count roots: %w", err)
+	}
+
+	err = s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM seeds").Scan(&seedsCount)
+	if err != nil {
+		return 0, 0, fmt.Errorf("failed to count seeds: %w", err)
+	}
+
+	return rootsCount, seedsCount, nil
+}

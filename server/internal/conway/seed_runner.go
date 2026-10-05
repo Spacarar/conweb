@@ -1,8 +1,10 @@
-package graph
+package conway
+
+// acts as the next step up from "simulation"
+// board (single state) -> simulation (stepping states) -> seed runner (complete lifecycle)
 
 import (
 	"conweb/internal/config"
-	"conweb/internal/conway"
 )
 
 // SeedResult packages everything calculated by a single seed run
@@ -15,8 +17,8 @@ type SeedResult struct {
 	StepsTaken int
 }
 
-func RunSeed(seedIdx int, seen map[uint64]int) SeedResult {
-	sim := conway.NewSimulation(config.SeedDensity)
+func RunSeed(seen map[uint64]int) SeedResult {
+	sim := NewSimulation(config.SeedDensity)
 	seedHash := sim.GetHash()
 	seedRLE := sim.GetRLE()
 

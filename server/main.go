@@ -1,18 +1,27 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"log"
 	"runtime"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"conweb/internal/config"
-	"conweb/internal/graph"
+	"conweb/internal/conway"
+	"conweb/internal/store"
 )
 
 func main() {
-	reg := graph.NewRegistry()
+	ctx := context.Background()
+	db, err := store.Open("conweb.db")
+	if err != nil {
+		log.Fatalf("Failed to initialize store: %v", err)
+	}
+	defer db.Close()
+
 	numWorkers := runtime.NumCPU() - 2
 	// numWorkers :=  1
 
@@ -22,55 +31,81 @@ func main() {
 
 	// Channel for distributing work
 	jobs := make(chan int, config.RunSeeds)
-	var wg sync.WaitGroup
+	batches := make(chan []conway.SeedResult, numWorkers*2)
+	var workerWg sync.WaitGroup
+	var writerWg sync.WaitGroup
+
 	var totalGenerations atomic.Uint64
 
-	// Launch worker pool
-	for w := 0; w < numWorkers; w++ {
-		wg.Add(1)
-		go func(workerID int) {
-			defer wg.Done()
-			// allocate the trajectory buffer once per-worker to stop the need for allocation every seed
-			seenBuffer := make(map[uint64]int, 8192)
-			batch := make([]graph.SeedResult, 0, config.BatchSize)
+	// Start single DB writer goroutine
+	writerWg.Add(1)
+	go func() {
+		defer writerWg.Done()
+		for batch := range batches {
+			if err := db.RecordBatch(ctx, batch); err != nil {
+				log.Printf("Error recording batch: %v", err)
+			}
+		}
+	}()
 
-			for seedIdx := range jobs {
+	// Start simulation workers
+	for w := 0; w < numWorkers; w++ {
+		workerWg.Add(1)
+		go func() {
+			defer workerWg.Done()
+			seenBuffer := make(map[uint64]int, 8192)
+			batch := make([]conway.SeedResult, 0, config.BatchSize)
+
+			for range jobs {
 				clear(seenBuffer)
 
-				res := graph.RunSeed(seedIdx, seenBuffer)
+				res := conway.RunSeed(seenBuffer)
 				totalGenerations.Add(uint64(res.StepsTaken))
 
 				batch = append(batch, res)
 
-				// flush when batch is full
 				if len(batch) >= config.BatchSize {
-					reg.BatchRecordResult(batch)
-					batch = batch[:0] // reset length, keep capacity
+					// Send a copy to the writer and re-allocate buffer to prevent data races
+					flush := make([]conway.SeedResult, len(batch))
+					copy(flush, batch)
+					batches <- flush
+					batch = batch[:0]
 				}
 			}
 
 			if len(batch) > 0 {
-				reg.BatchRecordResult(batch)
+				flush := make([]conway.SeedResult, len(batch))
+				copy(flush, batch)
+				batches <- flush
 			}
-		}(w)
+		}()
 	}
 
-	// Feed all the seed indices to the workers
+	// Feed seed jobs
 	for seedIdx := 0; seedIdx < config.RunSeeds; seedIdx++ {
 		jobs <- seedIdx
 	}
 	close(jobs)
 
-	// Wait for all workers to finish
-	wg.Wait()
+	// Wait for workers to finish, then close batch channel
+	workerWg.Wait()
+	close(batches)
+
+	// Wait for writer to finish flushing to disk
+	writerWg.Wait()
 	elapsed := time.Since(startTime)
 
 	gens := totalGenerations.Load()
 	rate := float64(gens) / elapsed.Seconds()
 	rateWorker := rate / float64(numWorkers)
 
+	rootsCount, seedsCount, err := db.Stats(ctx)
+	if err != nil {
+		log.Printf("Failed to get DB stats: %v", err)
+	}
+
 	fmt.Printf("\nDone in %s!\n", elapsed)
 	fmt.Printf("Total Steps Evaluated: %d (%.0f steps/sec, %.0f steps/sec/worker)\n", gens, rate, rateWorker)
-	fmt.Printf("Unique Roots Discovered: %d\n", len(reg.Roots))
-	fmt.Printf("Total Seeds: %d\n", len(reg.Seeds))
+	fmt.Printf("Unique Roots in DB: %d\n", rootsCount)
+	fmt.Printf("Total Seeds in DB: %d\n", seedsCount)
 }
