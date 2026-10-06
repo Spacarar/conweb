@@ -23,7 +23,7 @@ func main() {
 	defer db.Close()
 
 	numWorkers := runtime.NumCPU() - 2
-	// numWorkers :=  1
+	// numWorkers := 1
 
 	fmt.Printf("Starting Conweb on %d seeds across %d CPU workers (Max steps: %d)...\n",
 		config.RunSeeds, numWorkers, config.MaxSteps)
@@ -91,21 +91,24 @@ func main() {
 	workerWg.Wait()
 	close(batches)
 
+	fmt.Println("Done calculating all seeds")
+	gens := totalGenerations.Load()
+	genTime := time.Since(startTime)
+	rate := float64(gens) / genTime.Seconds()
+	rateWorker := rate / float64(numWorkers)
+	fmt.Printf("Total Steps Evaluated: %d (%.0f steps/sec, %.0f steps/sec/worker)\n", gens, rate, rateWorker)
+	fmt.Println("Waiting for writer group")
 	// Wait for writer to finish flushing to disk
 	writerWg.Wait()
-	elapsed := time.Since(startTime)
-
-	gens := totalGenerations.Load()
-	rate := float64(gens) / elapsed.Seconds()
-	rateWorker := rate / float64(numWorkers)
 
 	rootsCount, seedsCount, err := db.Stats(ctx)
 	if err != nil {
 		log.Printf("Failed to get DB stats: %v", err)
 	}
 
-	fmt.Printf("\nDone in %s!\n", elapsed)
-	fmt.Printf("Total Steps Evaluated: %d (%.0f steps/sec, %.0f steps/sec/worker)\n", gens, rate, rateWorker)
+	totalTime := time.Since(startTime)
+	writeTime := totalTime - genTime
+	fmt.Printf("Total time: %s (%s working,  %s writing)", totalTime, genTime, writeTime)
 	fmt.Printf("Unique Roots in DB: %d\n", rootsCount)
 	fmt.Printf("Total Seeds in DB: %d\n", seedsCount)
 }
