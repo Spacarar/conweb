@@ -31,7 +31,7 @@ func main() {
 
 	// Channel for distributing work
 	jobs := make(chan int, config.RunSeeds)
-	batches := make(chan []conway.SeedResult, numWorkers*2)
+	batches := make(chan []conway.SeedResult, 128)
 	var workerWg sync.WaitGroup
 	var writerWg sync.WaitGroup
 
