@@ -20,6 +20,13 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to initialize store: %v", err)
 	}
+
+	// dropping these indexes if they're there gives us a little speed
+	// becomes more meaningful as database grows in size
+	// the api cmd will restore them so we will pick and choose based on context
+	if err := db.DropIndexes(ctx); err != nil {
+		log.Fatalf("Failed to drop indexes: %v", err)
+	}
 	defer db.Close()
 
 	numWorkers := runtime.NumCPU() - 2
@@ -108,7 +115,7 @@ func main() {
 
 	totalTime := time.Since(startTime)
 	writeTime := totalTime - genTime
-	fmt.Printf("Total time: %s (%s working,  %s writing)", totalTime, genTime, writeTime)
+	fmt.Printf("Total time: %s (%s working,  %s writing)\n", totalTime.Round(time.Millisecond*10), genTime.Round(time.Millisecond), writeTime.Round(time.Millisecond))
 	fmt.Printf("Unique Roots in DB: %d\n", rootsCount)
 	fmt.Printf("Total Seeds in DB: %d\n", seedsCount)
 }

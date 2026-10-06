@@ -121,3 +121,31 @@ func (s *Store) Stats(ctx context.Context) (rootsCount int, seedsCount int, err 
 
 	return rootsCount, seedsCount, nil
 }
+
+// CreateIndexes builds the secondary indexes used for fast API querying.
+func (s *Store) CreateIndexes(ctx context.Context) error {
+	query := `
+		CREATE INDEX IF NOT EXISTS idx_roots_period ON roots(period);
+		CREATE INDEX IF NOT EXISTS idx_roots_hits ON roots(hits);
+		CREATE INDEX IF NOT EXISTS idx_seeds_root_hash ON seeds(root_hash);
+		CREATE INDEX IF NOT EXISTS idx_seeds_steps ON seeds(steps_to_root);
+	`
+	if _, err := s.db.ExecContext(ctx, query); err != nil {
+		return fmt.Errorf("failed to create indexes: %w", err)
+	}
+	return nil
+}
+
+// DropIndexes removes secondary indexes to maximize bulk insert throughput.
+func (s *Store) DropIndexes(ctx context.Context) error {
+	query := `
+		DROP INDEX IF EXISTS idx_roots_period;
+		DROP INDEX IF EXISTS idx_roots_hits;
+		DROP INDEX IF EXISTS idx_seeds_root_hash;
+		DROP INDEX IF EXISTS idx_seeds_steps;
+	`
+	if _, err := s.db.ExecContext(ctx, query); err != nil {
+		return fmt.Errorf("failed to drop indexes: %w", err)
+	}
+	return nil
+}

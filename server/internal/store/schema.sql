@@ -1,10 +1,8 @@
 PRAGMA journal_mode = WAL; -- enable simultaneous reads and writes using write-ahead logging
-PRAGMA synchronous = OFF; -- could change to OFF for slightly improved speeds if we don't care about loss on crashes
+PRAGMA synchronous = OFF;
 PRAGMA busy_timeout = 5000;
 PRAGMA foreign_keys = OFF;
-
--- these actually seem to slow things down when I was just trying them out? as well as sync-off?
-PRAGMA cache_size = -128000; -- Use ~64MB of RAM for the page cache
+PRAGMA cache_size = -128000; -- Use ~128MB of RAM for the page cache
 PRAGMA temp_store = MEMORY; -- Keep temporary tables/indices in memory
 
 CREATE TABLE IF NOT EXISTS roots (
@@ -24,7 +22,10 @@ CREATE TABLE IF NOT EXISTS seeds (
     FOREIGN KEY(root_hash) REFERENCES roots(hash)
 );
 
-CREATE INDEX IF NOT EXISTS idx_roots_period ON roots(period);
-CREATE INDEX IF NOT EXISTS idx_roots_hits ON roots(hits);
-CREATE INDEX IF NOT EXISTS idx_seeds_root_hash ON seeds(root_hash);
-CREATE INDEX IF NOT EXISTS idx_seeds_steps ON seeds(steps_to_root);
+-- creating indexes during initial load means recomputing them when we add more data
+-- this ends up making the whole process slow
+-- if we know we're just going to be adding a bunch of data during a running period, then adding these after is more efficient
+-- CREATE INDEX IF NOT EXISTS idx_roots_period ON roots(period);
+-- CREATE INDEX IF NOT EXISTS idx_roots_hits ON roots(hits);
+-- CREATE INDEX IF NOT EXISTS idx_seeds_root_hash ON seeds(root_hash);
+-- CREATE INDEX IF NOT EXISTS idx_seeds_steps ON seeds(steps_to_root);
