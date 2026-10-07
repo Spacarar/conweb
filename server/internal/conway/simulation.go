@@ -7,12 +7,16 @@ type Simulation struct {
 	next    *Board
 }
 
-func NewSimulation(density float64) *Simulation {
+func NewSimulation() *Simulation {
 	sim := &Simulation{
-		current: NewRandomBoard(density),
+		current: &Board{},
 		next:    &Board{},
 	}
 	return sim
+}
+
+func (sim *Simulation) FillRandom (density float64) {
+	sim.current.FillRandom(density)
 }
 
 func (sim *Simulation) Current() *Board {
@@ -164,6 +168,14 @@ func (sim *Simulation) GetRLE() string {
 	return sim.current.ToRLE()
 }
 
+func (sim *Simulation) Clear() {
+	sim.current.Clear()
+}
+
 func (sim *Simulation) GetHash() uint64 {
 	return sim.current.Hash()
+}
+
+func (sim *Simulation) FromRLE(rle string) {
+	sim.current.FromRLE(rle)
 }

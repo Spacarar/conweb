@@ -18,7 +18,8 @@ type SeedResult struct {
 }
 
 func RunSeed(seen map[uint64]int) SeedResult {
-	sim := NewSimulation(config.SeedDensity)
+	sim := NewSimulation()
+	sim.FillRandom(config.SeedDensity)
 	seedHash := sim.GetHash()
 	seedRLE := sim.GetRLE()
 

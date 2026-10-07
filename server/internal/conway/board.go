@@ -20,9 +20,8 @@ type Board struct {
 	Data [TotalWords]uint64
 }
 
-// generate a random board with decimal percent density living cells
-func NewRandomBoard(density float64) *Board {
-	b := &Board{}
+func (b *Board) FillRandom(density float64) {
+	clear(b.Data[:])
 	for y := 0; y < Size; y++ {
 		for x := 0; x < Size; x++ {
 			if rand.Float64() < density {
@@ -30,7 +29,6 @@ func NewRandomBoard(density float64) *Board {
 			}
 		}
 	}
-	return b
 }
 
 func (b *Board) Get(x, y int) bool {
@@ -69,6 +67,10 @@ func (b *Board) Set(x, y int, alive bool) {
 		// &^ (bit-clear or I would think of it as "and not") will ensure that single bit from the righthand is always off in the lefthand
 		b.Data[wordIdx] &^= (1 << bitIdx)
 	}
+}
+
+func (b *Board) Clear() {
+	clear(b.Data[:])
 }
 
 // hash the entire board, using unsafe memory pointer (keep boards ~1000x1000 or less. if we want bigger boards there are better solutions to hash active bits or split it into smaller grids first)
