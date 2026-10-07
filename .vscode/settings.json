@@ -1,6 +1,14 @@
 {
   "cSpell.words": [
-    "conweb"
+    "bitboard",
+    "cespare",
+    "conways",
+    "conweb",
+    "duckdb",
+    "gonic",
+    "lefthand",
+    "righthand",
+    "xxhash"
   ],
   "explorer.fileNesting.enabled": true,
   "explorer.fileNesting.patterns": {
