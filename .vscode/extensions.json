@@ -1,6 +1,10 @@
 {
   "recommendations": [
     "streetsidesoftware.code-spell-checker",
-    "golang.go"
+    "golang.go",
+    "Vue.volar",
+    "dbaeumer.vscode-eslint",
+    "EditorConfig.EditorConfig",
+    "oxc.oxc-vscode"
   ]
 }
