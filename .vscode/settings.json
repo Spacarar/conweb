@@ -31,9 +31,13 @@
   "editor.codeActionsOnSave": {
     "source.fixAll": "explicit"
   },
-  "editor.formatOnSave": true,
-  "editor.defaultFormatter": "oxc.oxc-vscode",
+  "[vue][typescript][javascript][css][html][scss]": {
+    "editor.formatOnSave": true,
+    "editor.defaultFormatter": "oxc.oxc-vscode"
+  },
+  // not sure why this one didn't want to play ball with above
   "[jsonc]": {
-    "editor.defaultFormatter": "vscode.json-language-features"
+    "editor.formatOnSave": true,
+    "editor.defaultFormatter": "oxc.oxc-vscode"
   }
 }

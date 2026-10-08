@@ -1,0 +1,23 @@
+{
+  "Vue SFC": {
+    "scope": "vue",
+    "prefix": "sfc",
+    "body": [
+      "<script setup lang=\"ts\">",
+      "$1",
+      "</script>",
+      "",
+      "<template>",
+      "  <div>",
+      "    $2",
+      "  </div>",
+      "</template>",
+      "",
+      "<style scoped lang=\"scss\">",
+      "$3",
+      "</style>",
+      "",
+    ],
+    "description": "Vue SFC scaffold with script setup, template, and scoped SCSS",
+  },
+}

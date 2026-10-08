@@ -32,19 +32,19 @@ type RootRecord struct {
 	RLE      string  `json:"rle"`
 	Period   int     `json:"period"`
 	Hits     int     `json:"hits"`
-	MinSteps int     `json:"min_steps"`
-	MaxSteps int     `json:"max_steps"`
+	MinSteps int     `json:"minSteps"`
+	MaxSteps int     `json:"maxSteps"`
 }
 
 type SeedRecord struct {
 	Hash        HexHash `json:"hash"`
 	RLE         string  `json:"rle"`
-	RootHash    HexHash `json:"root_hash"`
-	StepsToRoot int     `json:"steps_to_root"`
+	RootHash    HexHash `json:"rootHash"`
+	StepsToRoot int     `json:"stepsToRoot"`
 }
 
 type RootQueryOptions struct {
-	Hash      string `form:"hash"`       // Query by exact hex hash (e.g. ?hash=01a2b3c4...)
+	Hash      string `form:"hash"` // Query by exact hex hash (e.g. ?hash=01a2b3c4...)
 	MinPeriod int    `form:"min_period"`
 	MinHits   int    `form:"min_hits"`
 	Limit     int    `form:"limit"`
