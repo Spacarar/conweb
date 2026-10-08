@@ -20,19 +20,19 @@ func main() {
 	rgbaBuffer = make([]byte, conway.Size*conway.Size*4)
 
 	// Register functions on the global 'window.conway' object
-	conwayObj := js.Global().Get("Object").New()
-	conwayObj.Set("loadRLE", js.FuncOf(loadRLE))
-	conwayObj.Set("step", js.FuncOf(step))
-	conwayObj.Set("renderToCanvas", js.FuncOf(renderToCanvas))
-	conwayObj.Set("getHash", js.FuncOf(getHash))
+	conweb := js.Global().Get("Object").New()
+	conweb.Set("loadRLE", js.FuncOf(loadRLE))
+	conweb.Set("step", js.FuncOf(step))
+	conweb.Set("renderToCanvas", js.FuncOf(renderToCanvas))
+	conweb.Set("getHash", js.FuncOf(getHash))
 
-	js.Global().Set("conway", conwayObj)
+	js.Global().Set("conweb", conweb)
 
 	// Keep Wasm running indefinitely
 	select {}
 }
 
-// conway.loadRLE(rleString)
+// conweb.loadRLE(rleString)
 func loadRLE(this js.Value, args []js.Value) any {
 	if len(args) < 1 {
 		return nil
@@ -42,19 +42,19 @@ func loadRLE(this js.Value, args []js.Value) any {
 	return nil
 }
 
-// conway.step()
+// conweb.step()
 func step(this js.Value, args []js.Value) any {
 	sim.Step()
 	return nil
 }
 
-// conway.getHash() -> returns "a1b2c3d4e5f60718"
+// conweb.getHash() -> returns "a1b2c3d4e5f60718"
 func getHash(this js.Value, args []js.Value) any {
 	hexHash := fmt.Sprintf("%016x", sim.GetHash())
 	return js.ValueOf(hexHash)
 }
 
-// conway.renderToCanvas(jsUint8ClampedArray)
+// conweb.renderToCanvas(jsUint8ClampedArray)
 // Directly transforms our bitboard into RGBA bytes and writes into Canvas memory
 func renderToCanvas(this js.Value, args []js.Value) any {
 	if len(args) < 1 {
