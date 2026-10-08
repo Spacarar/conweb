@@ -2,8 +2,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -11,6 +16,9 @@ import (
 )
 
 func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	r := gin.Default()
 	r.SetTrustedProxies(nil)
 
@@ -18,6 +26,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to initialize sqlite db: %v", err)
 	}
+	defer db.Close()
 	// we're running the api: ensure indexes are created for fastest GET. first requests may be a little slow still, let it warm up
 	db.CreateIndexes(context.Background())
 
@@ -33,7 +42,31 @@ func main() {
 		queryRoots(c, db)
 	})
 
-	r.Run(":5000")
+	srv := &http.Server{
+		Addr:    ":5000",
+		Handler: r,
+	}
+
+	// Start the server in a separate goroutine
+	go func() {
+		log.Println("Listening on :5000")
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("HTTP server listen error: %v", err)
+		}
+	}()
+
+	// Block until an interrupt signal is received
+	<-ctx.Done()
+	log.Println("Shutdown signal received, shutting down gracefully...")
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Printf("HTTP server forced to shutdown: %v", err)
+	}
+
+	log.Println("HTTP server stopped.")
 }
 
 // for now basic json response, but consider streaming as apache arrow format and loading directly into duckdb-wasm
