@@ -6,8 +6,8 @@ const router = createRouter({
     {
       name: 'explorer',
       path: '',
-      component: () => import('@/views/ExplorerView.vue')
-    }
+      component: () => import('@/views/ExplorerView.vue'),
+    },
   ],
 })
 

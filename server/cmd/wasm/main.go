@@ -21,6 +21,7 @@ func main() {
 
 	// Register functions on the global 'window.conway' object
 	conweb := js.Global().Get("Object").New()
+	conweb.Set("getRLE", js.FuncOf(getRLE))
 	conweb.Set("loadRLE", js.FuncOf(loadRLE))
 	conweb.Set("step", js.FuncOf(step))
 	conweb.Set("renderToCanvas", js.FuncOf(renderToCanvas))
@@ -30,6 +31,11 @@ func main() {
 
 	// Keep Wasm running indefinitely
 	select {}
+}
+
+// conweb.getRLE()
+func getRLE(this js.Value, args []js.Value) any {
+	return js.ValueOf(sim.GetRLE())
 }
 
 // conweb.loadRLE(rleString)

@@ -12,6 +12,6 @@ export interface ConwebRoot {
 export interface ConwebSeed {
   hash: string
   rle: string
-  rootHash: string,
+  rootHash: string
   stepsToRoot: number
 }

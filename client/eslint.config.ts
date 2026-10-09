@@ -26,6 +26,7 @@ export default defineConfigWithVueTs(
 
   {
     rules: {
+      'semi': ['error', 'never'],
       'curly': ['error', 'all'],
       'max-statements-per-line': ['error', { max: 1 }],
     },

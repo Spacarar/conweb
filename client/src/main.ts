@@ -4,7 +4,7 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
 import { ConwebKey, initConweb } from './services/conweb.ts'
-import "@/styles/index.scss"
+import '@/styles/index.scss'
 
 const app = createApp(App)
 
@@ -16,10 +16,10 @@ async function initApp() {
 
   // but conweb init has to be async to load the js/wasm files
   try {
-    const conweb = await initConweb();
-    app.provide(ConwebKey, conweb);
+    const conweb = await initConweb()
+    app.provide(ConwebKey, conweb)
   } catch (err) {
-    console.error('Failed to load Conweb WASM module:', err);
+    console.error('Failed to load Conweb WASM module:', err)
   }
 
   app.mount('#app')
