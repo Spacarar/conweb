@@ -2,8 +2,10 @@
 import { ref, onMounted, reactive } from 'vue'
 import type { ConwebRoot } from '@/types/conweb'
 import RootViewer from './RootViewer.vue'
+import RootTable from './RootTable.vue'
 
 const roots = ref<ConwebRoot[]>([])
+const selectedRoot = ref<ConwebRoot | undefined>(undefined)
 
 const pagination = reactive({
   perPage: 25,
@@ -24,6 +26,7 @@ function loadRoots() {
   fetch(`/api/roots?${args}`).then(async (res) => {
     const { result } = await res.json()
     roots.value = result
+    selectedRoot.value = roots.value[0]
     console.log(roots.value)
   })
 }
@@ -31,9 +34,10 @@ function loadRoots() {
 
 <template>
   <div>
-    loaded: {{ roots.length }} roots from api.
-    <!-- TODO: setup components for table view first, then graph views, click support to open load the root into a viewer -->
-    <root-viewer v-if="roots.length" :root="roots[0]" />
+    <root-viewer v-if="selectedRoot" :key="selectedRoot.hash" :root="selectedRoot" />
+    <div style="width: 100%; height: 50vh">
+      <root-table :roots="roots" @select-root="selectedRoot = $event" />
+    </div>
   </div>
 </template>
 

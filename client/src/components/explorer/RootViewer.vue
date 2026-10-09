@@ -33,6 +33,7 @@ onMounted(() => {
   imgData = ctx!.createImageData(64, 64)
   conweb.loadRLE(currentView.rle)
   render()
+  play()
 })
 
 function doStep() {
@@ -111,7 +112,7 @@ function faster() {
   flex-wrap: wrap;
   .root-viewer-canvas {
     aspect-ratio: 1;
-    height: 100%;
+    height: calc(100% - 32px);
     image-rendering: pixelated;
   }
   .root-viewer-controls {
