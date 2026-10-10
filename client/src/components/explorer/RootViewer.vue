@@ -108,12 +108,14 @@ function faster() {
   display: flex;
   justify-content: center;
   width: 100%;
-  height: 50vh;
+  height: 100%;
   flex-wrap: wrap;
   .root-viewer-canvas {
     aspect-ratio: 1;
     height: calc(100% - 32px);
+    width: 100%;
     image-rendering: pixelated;
+    object-fit: contain;
   }
   .root-viewer-controls {
     width: 100%;
