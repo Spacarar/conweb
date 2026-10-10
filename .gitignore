@@ -44,3 +44,6 @@ bin/
 *.db
 *.db-wal
 *.db-shm
+
+#vscode launch.json go debugging attachment
+__debug*
