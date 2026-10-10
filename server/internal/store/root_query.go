@@ -6,8 +6,8 @@ import (
 	"strconv"
 )
 
-func (s *Store) QueryRoots(ctx context.Context, opts RootQueryOptions) (PaginatedRoots, error) {
-	resp := PaginatedRoots{}
+func (s *Store) QueryRoots(ctx context.Context, opts RootQueryOptions) (PaginatedResponse[RootRecord], error) {
+	resp := PaginatedResponse[RootRecord]{}
 	limit := opts.Limit
 	if limit <= 0 || limit > 5000 {
 		limit = 50
@@ -22,17 +22,6 @@ func (s *Store) QueryRoots(ctx context.Context, opts RootQueryOptions) (Paginate
 		WHERE period >= ? AND hits >= ?
 	`
 	args := []any{opts.MinPeriod, opts.MinHits}
-
-	// Optional filter by exact hex hash
-	if opts.Hash != "" {
-		parsedHash, err := strconv.ParseUint(opts.Hash, 16, 64)
-		if err != nil {
-			return resp, fmt.Errorf("invalid hex hash: %w", err)
-		}
-		// SQLite stores 64-bit ints as signed int64, cast for bit-pattern match
-		query += " AND hash = ?"
-		args = append(args, int64(parsedHash))
-	}
 
 	query += `
 		ORDER BY period DESC, hits DESC, hash DESC
@@ -83,5 +72,49 @@ func (s *Store) QueryRoots(ctx context.Context, opts RootQueryOptions) (Paginate
 		last := resp.Result[limit-1]
 		resp.Cursor = fmt.Sprintf("%d:%d:%s", last.Period, last.Hits, last.Hash)
 	}
+	return resp, nil
+}
+
+func (s *Store) QueryRoot(ctx context.Context, hash string) (DataResponse[RootSeeds], error) {
+	resp := DataResponse[RootSeeds]{}
+
+	uintHash, err := strconv.ParseUint(hash, 16, 64)
+	if err != nil {
+		return resp, fmt.Errorf("Invalid hex hash argument %s: %w", hash, err)
+	}
+	queryHash := int64(uintHash)
+
+	// query for the root information
+	rootQuery := `SELECT hash, rle, period, hits, min_steps, max_steps FROM roots WHERE hash = ?;`
+	err = s.db.QueryRowContext(ctx, rootQuery, queryHash).Scan(&resp.Result.Root)
+	if err != nil {
+		return resp, err
+	}
+
+	// query for seeds connecting to that root. for now no pagination, just all of them
+	seedQuery := `SELECT hash, rle, steps_to_root FROM seeds WHERE root_hash = ?`
+	seedRows, err := s.db.QueryContext(ctx, seedQuery, queryHash)
+	if err != nil {
+		return resp, err
+	}
+	for seedRows.Next() {
+		var s SeedRecord
+		var rawHash int64
+		err := seedRows.Scan(
+			&rawHash,
+			&s.RLE,
+			&s.StepsToRoot,
+		)
+		if err != nil {
+			return resp, fmt.Errorf("Scanning seed row: %w", err)
+		}
+		s.Hash = HexHash(rawHash)
+		resp.Result.Seeds = append(resp.Result.Seeds, s)
+	}
+
+	if err := seedRows.Err(); err != nil {
+		return resp, fmt.Errorf("seed rows iteration error: %w", err)
+	}
+
 	return resp, nil
 }

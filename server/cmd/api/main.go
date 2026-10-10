@@ -85,9 +85,19 @@ func queryRoots(c *gin.Context, s *store.Store) {
 	resp, err := s.QueryRoots(c.Request.Context(), opts)
 	if err != nil {
 		c.Error(err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to query roots"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Failed to query roots"})
 		return
 	}
 
+	c.JSON(http.StatusOK, resp)
+}
+
+func queryRoot(c *gin.Context, s *store.Store) {
+	resp, err := s.QueryRoot(c.Request.Context(), c.Param("hash"))
+	if err != nil {
+		c.Error(err)
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Failed to query root"})
+		return
+	}
 	c.JSON(http.StatusOK, resp)
 }

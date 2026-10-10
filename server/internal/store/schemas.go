@@ -39,7 +39,7 @@ type RootRecord struct {
 type SeedRecord struct {
 	Hash        HexHash `json:"hash"`
 	RLE         string  `json:"rle"`
-	RootHash    HexHash `json:"rootHash"`
+	RootHash    HexHash `json:"rootHash,omitempty"`
 	StepsToRoot int     `json:"stepsToRoot"`
 }
 
@@ -52,8 +52,19 @@ type RootQueryOptions struct {
 	Cursor    string `form:"cursor"`
 }
 
-type PaginatedRoots struct {
-	Result  []RootRecord `json:"result"`
-	HasMore bool         `json:"hasMore"`
-	Cursor  string       `json:"cursor"`
+type RootSeeds struct {
+	Root  RootRecord   `json:"root"`
+	Seeds []SeedRecord `json:"seeds"`
+}
+
+// like querying for a single root
+type DataResponse[T any] struct {
+	Result T `json:"result"`
+}
+
+// like querying for the list of roots
+type PaginatedResponse[T any] struct {
+	Result  []T    `json:"result"`
+	HasMore bool   `json:"hasMore"`
+	Cursor  string `json:"cursor,omitempty"`
 }
