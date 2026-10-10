@@ -129,6 +129,8 @@ func (s *Store) CreateIndexes(ctx context.Context) error {
 		CREATE INDEX IF NOT EXISTS idx_roots_hits ON roots(hits);
 		CREATE INDEX IF NOT EXISTS idx_seeds_root_hash ON seeds(root_hash);
 		CREATE INDEX IF NOT EXISTS idx_seeds_steps ON seeds(steps_to_root);
+		-- row value/tuple comparison to make fast pagination for roots list
+		CREATE INDEX idx_roots_cursor ON roots(period DESC, hits DESC, hash DESC);
 	`
 	if _, err := s.db.ExecContext(ctx, query); err != nil {
 		return fmt.Errorf("failed to create indexes: %w", err)

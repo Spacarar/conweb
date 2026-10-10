@@ -82,14 +82,12 @@ func queryRoots(c *gin.Context, s *store.Store) {
 		return
 	}
 
-	roots, err := s.QueryRoots(c.Request.Context(), opts)
+	resp, err := s.QueryRoots(c.Request.Context(), opts)
 	if err != nil {
 		c.Error(err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to query roots"})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"result": roots,
-	})
+	c.JSON(http.StatusOK, resp)
 }

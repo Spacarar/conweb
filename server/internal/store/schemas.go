@@ -49,4 +49,11 @@ type RootQueryOptions struct {
 	MinHits   int    `form:"min_hits"`
 	Limit     int    `form:"limit"`
 	Offset    int    `form:"offset"`
+	Cursor    string `form:"cursor"`
+}
+
+type PaginatedRoots struct {
+	Result  []RootRecord `json:"result"`
+	HasMore bool         `json:"hasMore"`
+	Cursor  string       `json:"cursor"`
 }
