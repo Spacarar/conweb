@@ -23,6 +23,16 @@ func (s *Store) QueryRoots(ctx context.Context, opts RootQueryOptions) (Paginate
 	`
 	args := []any{opts.MinPeriod, opts.MinHits}
 
+	if opts.Cursor != "" {
+		cursor, err := DecodeRootCursor(opts.Cursor)
+		if err != nil {
+			return resp, fmt.Errorf("malformed cursor: %w", err)
+		}
+
+		query += " AND (period, hits, hash) < (?, ?, ?)"
+		args = append(args, cursor.Period, cursor.Hits, cursor.RawHash)
+	}
+
 	query += `
 		ORDER BY period DESC, hits DESC, hash DESC
 		LIMIT ? OFFSET ?;
@@ -35,7 +45,12 @@ func (s *Store) QueryRoots(ctx context.Context, opts RootQueryOptions) (Paginate
 	}
 	defer rows.Close()
 
-	roots := make([]RootRecord, 0, limit)
+	type scannedRoot struct {
+		record  RootRecord
+		rawHash int64
+	}
+
+	items := make([]scannedRoot, 0, limit)
 
 	for rows.Next() {
 		var r RootRecord
@@ -55,22 +70,30 @@ func (s *Store) QueryRoots(ctx context.Context, opts RootQueryOptions) (Paginate
 
 		// Direct assignment to HexHash
 		r.Hash = HexHash(rawHash)
-		roots = append(roots, r)
+		items = append(items, scannedRoot{record: r, rawHash: rawHash})
 	}
 
 	if err := rows.Err(); err != nil {
 		return resp, fmt.Errorf("rows iteration error: %w", err)
 	}
-	resp.Result = roots
+
 	// we had the extra result indicating another page will exist
-	if len(roots) > limit {
+	if len(items) > limit {
 		resp.HasMore = true
 		// drop the last element to match the expected response size
-		resp.Result = resp.Result[:limit]
+		items = items[:limit]
 		// then using the actual last returned element, setup the cursor
 		// this means the next result will be offset by this last element, starting at the limit+1 like we want
-		last := resp.Result[limit-1]
-		resp.Cursor = fmt.Sprintf("%d:%d:%s", last.Period, last.Hits, last.Hash)
+		last := items[limit-1]
+		nextCursor := RootCursor{
+			Period:  last.record.Period,
+			Hits:    last.record.Hits,
+			RawHash: last.rawHash,
+		}
+		resp.Cursor = nextCursor.Encode()
+	}
+	for _, item := range items {
+		resp.Result = append(resp.Result, item.record)
 	}
 	return resp, nil
 }

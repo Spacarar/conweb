@@ -15,3 +15,9 @@ export interface ConwebSeed {
   rootHash: string
   stepsToRoot: number
 }
+
+export interface CursorPaginatedResponse<T> {
+  result: T[]
+  hasMore: boolean
+  cursor: string | null | undefined
+}

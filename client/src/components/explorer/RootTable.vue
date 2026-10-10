@@ -1,8 +1,74 @@
 <script setup lang="ts">
-import type { ConwebRoot } from '@/types/conweb'
+import type {
+  PreviousPageCursors,
+  ConwebRoot,
+  CursorPaginatedResponse,
+  CursorPagination,
+} from '@/types'
+import { fetchJSON } from '@/utils'
+import { computed, onMounted, reactive, ref } from 'vue'
 
-defineProps<{ roots: ConwebRoot[] }>()
-defineEmits<{ 'select-root': (root: ConwebRoot) => void }>()
+const emit = defineEmits<{ 'select-root': [root: ConwebRoot] }>()
+
+const pagination = reactive<CursorPagination>({
+  perPage: 25,
+  page: 1,
+  nextCursor: null,
+})
+// save nextCursors from the pages so we know how to get back if we go past them
+// page 1 is always going to be null
+const previousPageCursors = reactive<PreviousPageCursors>({})
+
+const filters = reactive<{ minPeriod: number; minHits: number }>({ minPeriod: 0, minHits: 0 })
+
+const roots = ref<ConwebRoot[]>([])
+
+async function loadRoots() {
+  try {
+    const response = await fetchJSON<CursorPaginatedResponse<ConwebRoot>>('/api/roots', {
+      limit: pagination.perPage,
+      cursor: pagination.nextCursor,
+      min_period: filters.minPeriod,
+      min_hits: filters.minHits,
+    })
+    if (response.hasMore && response.cursor) {
+      pagination.nextCursor = response.cursor
+      console.log('set cursor', pagination.nextCursor)
+    }
+    roots.value = response.result
+  } catch (err) {
+    console.error(err)
+    roots.value = []
+  }
+}
+
+onMounted(() => {
+  loadRoots().then(() => {
+    if (roots.value[0]) {
+      emit('select-root', roots.value[0])
+    }
+  })
+})
+
+const currentPageRange = computed(() => {
+  const start = (pagination.page - 1) * pagination.perPage
+  const end = start + roots.value.length
+  return `${start} - ${end}`
+})
+
+function nextPage() {
+  if (pagination.nextCursor) {
+    previousPageCursors[pagination.page + 1] = pagination.nextCursor
+  }
+  pagination.page += 1
+  loadRoots()
+}
+
+function previousPage() {
+  pagination.nextCursor = previousPageCursors[pagination.page - 1] || null
+  pagination.page -= 1
+  loadRoots()
+}
 </script>
 
 <template>
@@ -30,6 +96,17 @@ defineEmits<{ 'select-root': (root: ConwebRoot) => void }>()
         </tbody>
       </table>
     </div>
+    <div class="roots-table-pagination">
+      <button class="previous-page" :disabled="pagination.page <= 1" @click="previousPage">
+        &lt;&lt;
+      </button>
+      <span class="current-page-info">
+        {{ currentPageRange }}
+      </span>
+      <button class="next-page" :disabled="!pagination.nextCursor" @click="nextPage">
+        &gt;&gt;
+      </button>
+    </div>
   </div>
 </template>
 
@@ -37,6 +114,8 @@ defineEmits<{ 'select-root': (root: ConwebRoot) => void }>()
 .roots-table-container {
   height: 100%;
   width: 100%;
+  display: flex;
+  flex-direction: column;
 
   .roots-table-scroll-container {
     width: 100%;
