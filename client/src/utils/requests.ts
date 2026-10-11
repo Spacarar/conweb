@@ -12,10 +12,6 @@ export function queryParams(rawParams: RawParamRecord): URLSearchParams {
     },
     {} as Record<string, string>,
   )
-
-  console.table(rawParams)
-  console.table(params)
-  console.log('\n')
   return new URLSearchParams(params)
 }
 

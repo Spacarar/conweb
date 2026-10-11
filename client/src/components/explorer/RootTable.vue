@@ -34,7 +34,8 @@ async function loadRoots() {
     })
     if (response.hasMore && response.cursor) {
       pagination.nextCursor = response.cursor
-      console.log('set cursor', pagination.nextCursor)
+    } else {
+      pagination.nextCursor = null // this will disable the next button as well
     }
     roots.value = response.result
   } catch (err) {
@@ -116,11 +117,7 @@ function setPerPage(event: Event) {
     </div>
     <div class="roots-table-pagination">
       <span class="per-page-control-container">
-        <select
-          class="per-page-control"
-          :value="pagination.perPage"
-          @change="setPerPage($event.target.value)"
-        >
+        <select class="per-page-control" :value="pagination.perPage" @change="setPerPage($event)">
           <option v-for="opt in perPageOptions" :key="opt" :value="opt">{{ opt }}</option>
         </select>
       </span>

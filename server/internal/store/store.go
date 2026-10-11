@@ -130,7 +130,7 @@ func (s *Store) CreateIndexes(ctx context.Context) error {
 		CREATE INDEX IF NOT EXISTS idx_seeds_root_hash ON seeds(root_hash);
 		CREATE INDEX IF NOT EXISTS idx_seeds_steps ON seeds(steps_to_root);
 		-- row value/tuple comparison to make fast pagination for roots list
-		CREATE INDEX idx_roots_cursor ON roots(period DESC, hits DESC, hash DESC);
+		CREATE INDEX IF NOT EXISTS idx_roots_cursor ON roots(period DESC, hits DESC, hash DESC);
 	`
 	if _, err := s.db.ExecContext(ctx, query); err != nil {
 		return fmt.Errorf("failed to create indexes: %w", err)
@@ -145,9 +145,49 @@ func (s *Store) DropIndexes(ctx context.Context) error {
 		DROP INDEX IF EXISTS idx_roots_hits;
 		DROP INDEX IF EXISTS idx_seeds_root_hash;
 		DROP INDEX IF EXISTS idx_seeds_steps;
+		DROP INDEX IF EXISTS idx_roots_cursor;
 	`
 	if _, err := s.db.ExecContext(ctx, query); err != nil {
 		return fmt.Errorf("failed to drop indexes: %w", err)
 	}
 	return nil
+}
+
+func (s *Store) CleanBoringRoots(ctx context.Context) (numRemoved int64, err error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("failed to begin tx: %w", err)
+	}
+	defer tx.Rollback()
+
+	seedQuery := `
+		DELETE FROM seeds
+		WHERE root_hash IN (
+			SELECT hash FROM roots WHERE hits <= 1 AND period <= 2
+		);
+	`
+	_, err = tx.ExecContext(ctx, seedQuery)
+	if err != nil {
+		return 0, fmt.Errorf("Failed to delete boring seeds: %w", err)
+	}
+
+	rootQuery := `
+		DELETE FROM roots
+		WHERE hits <= 1 AND period <= 2;
+	`
+	res, err := tx.ExecContext(ctx, rootQuery)
+	if err != nil {
+		return 0, fmt.Errorf("Failed to delete boring roots: %w", err)
+	}
+
+	numRemoved, err = res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("Failed to get affected rows: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("Failed to commit: %w", err)
+	}
+
+	return numRemoved, err
 }
