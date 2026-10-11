@@ -11,10 +11,11 @@ import { computed, onMounted, reactive, ref } from 'vue'
 const emit = defineEmits<{ 'select-root': [root: ConwebRoot] }>()
 
 const pagination = reactive<CursorPagination>({
-  perPage: 25,
+  perPage: 50,
   page: 1,
   nextCursor: null,
 })
+const perPageOptions = [25, 50, 100, 250, 500]
 // save nextCursors from the pages so we know how to get back if we go past them
 // page 1 is always going to be null
 const previousPageCursors = reactive<PreviousPageCursors>({})
@@ -69,6 +70,23 @@ function previousPage() {
   pagination.page -= 1
   loadRoots()
 }
+
+function clearCursors() {
+  // make ref instead of avoiding mutation by iterating keys?
+  for (const key in previousPageCursors) {
+    if (Object.hasOwn(previousPageCursors, key)) {
+      delete previousPageCursors[key]
+    }
+  }
+}
+function setPerPage(event: Event) {
+  const pp = (event.target as HTMLSelectElement).value
+  pagination.perPage = parseInt(pp) || pagination.perPage
+  pagination.page = 1
+  pagination.nextCursor = null
+  clearCursors()
+  loadRoots()
+}
 </script>
 
 <template>
@@ -97,6 +115,15 @@ function previousPage() {
       </table>
     </div>
     <div class="roots-table-pagination">
+      <span class="per-page-control-container">
+        <select
+          class="per-page-control"
+          :value="pagination.perPage"
+          @change="setPerPage($event.target.value)"
+        >
+          <option v-for="opt in perPageOptions" :key="opt" :value="opt">{{ opt }}</option>
+        </select>
+      </span>
       <button class="previous-page" :disabled="pagination.page <= 1" @click="previousPage">
         &lt;&lt;
       </button>
