@@ -38,8 +38,12 @@ func RunSeed(seen map[uint64]int) SeedResult {
 		if loopStartStep, found := seen[nextHash]; found {
 			result.StepsTaken = step
 			result.Period = step - loopStartStep
-			result.RootHash = nextHash
-			result.RootRLE = nextBoard.ToRLE()
+			// we saw this exact hash in our current seed (found root)
+			// now we will find a "standard" way to represent it and save that
+			// if we saw this root in any translation/rotation/reflection it will always calculate to the same canonical form
+			canBoard, canHash := nextBoard.CanonicalForm()
+			result.RootHash = canHash
+			result.RootRLE = canBoard.ToRLE()
 			return result
 		}
 
