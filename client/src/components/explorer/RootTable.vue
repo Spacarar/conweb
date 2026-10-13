@@ -88,11 +88,27 @@ function setPerPage(event: Event) {
   clearCursors()
   loadRoots()
 }
+
+function updateFilters() {
+  pagination.page = 1
+  pagination.nextCursor = null
+  clearCursors()
+  loadRoots()
+}
 </script>
 
 <template>
   <div class="roots-table-container">
-    <div class="roots-table-controls"></div>
+    <div class="root-table-controls">
+      <div class="root-control-container">
+        <label>Min Period</label>
+        <input v-model="filters.minPeriod" type="number" @change="updateFilters" />
+      </div>
+      <div class="root-control-container">
+        <label>Min Hits</label>
+        <input v-model="filters.minHits" type="number" @change="updateFilters" />
+      </div>
+    </div>
     <div class="roots-table-scroll-container">
       <table class="roots-table">
         <thead>
@@ -174,6 +190,17 @@ function setPerPage(event: Event) {
           background-color: #d7d7d7;
         }
       }
+    }
+  }
+
+  .root-table-controls {
+    display: flex;
+    width: 100%;
+    gap: 1rem;
+    .root-control-container {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
     }
   }
 }
