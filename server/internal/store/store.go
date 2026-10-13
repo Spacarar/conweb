@@ -160,21 +160,23 @@ func (s *Store) CleanBoringRoots(ctx context.Context) (numRemoved int64, err err
 	}
 	defer tx.Rollback()
 
-	seedQuery := `
+	filterArgs := "hits <= 1 AND period <= 2"
+
+	seedQuery := fmt.Sprintf(`
 		DELETE FROM seeds
 		WHERE root_hash IN (
-			SELECT hash FROM roots WHERE hits <= 1 AND period <= 2
+			SELECT hash FROM roots WHERE %s
 		);
-	`
+	`, filterArgs)
 	_, err = tx.ExecContext(ctx, seedQuery)
 	if err != nil {
 		return 0, fmt.Errorf("Failed to delete boring seeds: %w", err)
 	}
 
-	rootQuery := `
+	rootQuery := fmt.Sprintf(`
 		DELETE FROM roots
-		WHERE hits <= 1 AND period <= 2;
-	`
+		WHERE %s;
+	`, filterArgs)
 	res, err := tx.ExecContext(ctx, rootQuery)
 	if err != nil {
 		return 0, fmt.Errorf("Failed to delete boring roots: %w", err)
