@@ -5,6 +5,7 @@ package conway
 
 import (
 	"conweb/internal/config"
+	"math/rand"
 )
 
 // SeedResult packages everything calculated by a single seed run
@@ -19,7 +20,11 @@ type SeedResult struct {
 
 func RunSeed(seen map[uint64]int) SeedResult {
 	sim := NewSimulation()
-	sim.FillRandom(config.SeedDensity)
+	// Intn returns [0, n) so add 1
+	minD := int(config.MinDensity * 100)
+	maxD := int(config.MaxDensity * 100)
+	density := float64(rand.Intn((maxD-minD)+1)+minD) / float64(100)
+	sim.FillRandom(density)
 	seedHash := sim.GetHash()
 	seedRLE := sim.GetRLE()
 

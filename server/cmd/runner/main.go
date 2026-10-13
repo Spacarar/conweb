@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 	"runtime"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -21,6 +23,14 @@ func main() {
 		log.Fatalf("Failed to initialize store: %v", err)
 	}
 
+	runSeeds := config.RunSeeds
+	if len(os.Args) > 1 {
+		runSeeds, err = strconv.Atoi(os.Args[1])
+		if err != nil {
+			runSeeds = config.RunSeeds
+		}
+	}
+
 	// dropping these indexes if they're there gives us a little speed
 	// becomes more meaningful as database grows in size
 	// the api cmd will restore them so we will pick and choose based on context
@@ -32,12 +42,11 @@ func main() {
 	numWorkers := runtime.NumCPU() - 2
 	// numWorkers := 1
 
-	fmt.Printf("Starting Conweb on %d seeds across %d CPU workers (Max steps: %d)...\n",
-		config.RunSeeds, numWorkers, config.MaxSteps)
+	fmt.Printf("Starting Conweb on %d seeds across %d CPU workers (Max steps: %d)...\n", runSeeds, numWorkers, config.MaxSteps)
 	startTime := time.Now()
 
 	// Channel for distributing work
-	jobs := make(chan int, config.RunSeeds)
+	jobs := make(chan int, runSeeds)
 	batches := make(chan []conway.SeedResult, 128)
 	var workerWg sync.WaitGroup
 	var writerWg sync.WaitGroup
@@ -89,7 +98,7 @@ func main() {
 	}
 
 	// Feed seed jobs
-	for seedIdx := 0; seedIdx < config.RunSeeds; seedIdx++ {
+	for seedIdx := 0; seedIdx < runSeeds; seedIdx++ {
 		jobs <- seedIdx
 	}
 	close(jobs)
