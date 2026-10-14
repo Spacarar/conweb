@@ -1,12 +1,14 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"runtime"
-	"strconv"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -14,6 +16,7 @@ import (
 	"conweb/internal/config"
 	"conweb/internal/conway"
 	"conweb/internal/store"
+	"conweb/internal/utils"
 )
 
 func main() {
@@ -22,25 +25,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to initialize store: %v", err)
 	}
-
-	runSeeds := config.RunSeeds
-	if len(os.Args) > 1 {
-		runSeeds, err = strconv.Atoi(os.Args[1])
-		if err != nil {
-			runSeeds = config.RunSeeds
-		}
-	}
-
-	// dropping these indexes if they're there gives us a little speed
-	// becomes more meaningful as database grows in size
-	// the api cmd will restore them so we will pick and choose based on context
-	if err := db.DropIndexes(ctx); err != nil {
-		log.Fatalf("Failed to drop indexes: %v", err)
-	}
 	defer db.Close()
 
+	runSeeds := utils.GetOSArgAsNum(os.Args, 1, config.RunSeeds)
+
 	numWorkers := runtime.NumCPU() - 2
-	// numWorkers := 1
+	batchSize := int(math.Max(500, float64(runSeeds/(numWorkers*3))))
 
 	fmt.Printf("Starting Conweb on %d seeds across %d CPU workers (Max steps: %d)...\n", runSeeds, numWorkers, config.MaxSteps)
 	startTime := time.Now()
@@ -58,6 +48,10 @@ func main() {
 	go func() {
 		defer writerWg.Done()
 		for batch := range batches {
+			// supposedly sorting the hashes can save some time writing because it will have to look less around the b-tree
+			slices.SortFunc(batch, func(a, b conway.SeedResult) int {
+				return cmp.Compare(a.RootHash, b.RootHash)
+			})
 			if err := db.RecordBatch(ctx, batch); err != nil {
 				log.Printf("Error recording batch: %v", err)
 			}
@@ -70,7 +64,7 @@ func main() {
 		go func() {
 			defer workerWg.Done()
 			seenBuffer := make(map[uint64]int, 8192)
-			batch := make([]conway.SeedResult, 0, config.BatchSize)
+			batch := make([]conway.SeedResult, 0, batchSize)
 
 			for range jobs {
 				clear(seenBuffer)
@@ -80,7 +74,7 @@ func main() {
 
 				batch = append(batch, res)
 
-				if len(batch) >= config.BatchSize {
+				if len(batch) >= batchSize {
 					// Send a copy to the writer and re-allocate buffer to prevent data races
 					flush := make([]conway.SeedResult, len(batch))
 					copy(flush, batch)

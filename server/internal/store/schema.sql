@@ -2,7 +2,7 @@ PRAGMA journal_mode = WAL; -- enable simultaneous reads and writes using write-a
 PRAGMA synchronous = OFF;
 PRAGMA busy_timeout = 5000;
 PRAGMA foreign_keys = OFF;
-PRAGMA cache_size = -128000; -- Use ~128MB of RAM for the page cache
+PRAGMA cache_size = -2097152; -- Use ~2GB of RAM for the page cache
 PRAGMA temp_store = MEMORY; -- Keep temporary tables/indices in memory
 
 CREATE TABLE IF NOT EXISTS roots (

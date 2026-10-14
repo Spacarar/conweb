@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 
 	"conweb/internal/store"
+	"conweb/internal/utils"
 )
 
 func main() {
@@ -16,22 +18,12 @@ func main() {
 	}
 	defer db.Close()
 
-	fmt.Println("Dropping indexes before pruning...")
-	// dropping indexes before the pruning speeds up the task. recreate them after for fastest turnaround
-	if err := db.DropIndexes(ctx); err != nil {
-		log.Fatalf("Failed to drop indexes: %v", err)
-	}
-
-	fmt.Println("Pruning")
-	numRemoved, err := db.CleanBoringRoots(ctx)
+	minHits := utils.GetOSArgAsNum(os.Args, 1, 1)
+	minPeriod := utils.GetOSArgAsNum(os.Args, 2, 2)
+	fmt.Printf("Pruning data with hits <= %d and period <= %d\n", minHits, minPeriod)
+	numRemoved, err := db.CleanBoringRoots(ctx, minHits, minPeriod)
 	if err != nil {
 		log.Fatalf("Failed to prune db: %v", err)
 	}
-	fmt.Printf("Done Pruning %d roots", numRemoved)
-
-	fmt.Println("Recreating indexes...")
-	if err := db.CreateIndexes(ctx); err != nil {
-		log.Fatalf("Failed to recreate indexes: %v", err)
-	}
-	fmt.Println("All done!")
+	fmt.Printf("Done Pruning %d roots\n", numRemoved)
 }

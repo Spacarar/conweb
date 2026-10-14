@@ -30,8 +30,10 @@ func main() {
 	defer db.Close()
 	// we're running the api: ensure indexes are created for fastest GET. first requests may be a little slow still, let it warm up
 	fmt.Println("Creating indexes. this takes a long time once the database gets big. maybe reconsider this logic")
-	db.CreateIndexes(context.Background())
-	fmt.Println("Done creating indexes... wrapping up")
+	err = db.CreateIndexes(context.Background())
+	if err != nil {
+		log.Fatalf("Failed to create indexes in sqlite db: %v", err)
+	}
 
 	// put everything on the /api route to more easily request/proxy/serve this from our client
 	api := r.Group("/api")

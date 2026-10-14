@@ -153,43 +153,14 @@ func (s *Store) DropIndexes(ctx context.Context) error {
 	return nil
 }
 
-func (s *Store) CleanBoringRoots(ctx context.Context) (numRemoved int64, err error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, fmt.Errorf("failed to begin tx: %w", err)
-	}
-	defer tx.Rollback()
+func (s *Store) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	return s.db.ExecContext(ctx, query, args...)
+}
 
-	filterArgs := "hits <= 1 AND period <= 2"
+func (s *Store) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	return s.db.QueryContext(ctx, query, args...)
+}
 
-	seedQuery := fmt.Sprintf(`
-		DELETE FROM seeds
-		WHERE root_hash IN (
-			SELECT hash FROM roots WHERE %s
-		);
-	`, filterArgs)
-	_, err = tx.ExecContext(ctx, seedQuery)
-	if err != nil {
-		return 0, fmt.Errorf("Failed to delete boring seeds: %w", err)
-	}
-
-	rootQuery := fmt.Sprintf(`
-		DELETE FROM roots
-		WHERE %s;
-	`, filterArgs)
-	res, err := tx.ExecContext(ctx, rootQuery)
-	if err != nil {
-		return 0, fmt.Errorf("Failed to delete boring roots: %w", err)
-	}
-
-	numRemoved, err = res.RowsAffected()
-	if err != nil {
-		return 0, fmt.Errorf("Failed to get affected rows: %w", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("Failed to commit: %w", err)
-	}
-
-	return numRemoved, err
+func (s *Store) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	return s.QueryRowContext(ctx, query, args...)
 }

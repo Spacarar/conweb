@@ -6,5 +6,4 @@ const (
 	MaxSteps   = 100_000
 	MinDensity = 0.05
 	MaxDensity = 0.8
-	BatchSize  = 500 // worker flush to registry batch size
 )
