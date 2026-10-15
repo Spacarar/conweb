@@ -10,7 +10,7 @@ const selectedRoot = ref<ConwebRoot | undefined>(undefined)
 <template>
   <div class="root-explorer">
     <div class="root-viewer-container">
-      <root-viewer v-if="selectedRoot" :key="selectedRoot.hash" :root="selectedRoot" />
+      <root-viewer v-if="selectedRoot" :root="selectedRoot" />
     </div>
     <div class="root-table-container">
       <root-table @select-root="selectedRoot = $event" />

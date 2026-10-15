@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, reactive, onMounted } from 'vue'
+import { ref, computed, reactive, onMounted, watch } from 'vue'
 import { useConweb } from '@/services/conweb'
 import type { ConwebRoot } from '@/types/conweb'
 
@@ -35,6 +35,18 @@ onMounted(() => {
   render()
   play()
 })
+
+watch(
+  () => root,
+  () => {
+    console.log('changing root')
+    pause()
+    currentView.hash = root.hash
+    currentView.rle = root.rle
+    conweb.loadRLE(currentView.rle)
+    play()
+  },
+)
 
 function doStep() {
   conweb.step()
