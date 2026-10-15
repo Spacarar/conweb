@@ -25,5 +25,16 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to prune db: %v", err)
 	}
+
+	fmt.Println("Vacuuming")
+	_, err = db.ExecContext(ctx, "VACUUM")
+	if err != nil {
+		log.Fatalf("Failed to vacuum")
+	}
+	fmt.Println("Analyzing")
+	_, err = db.ExecContext(ctx, "ANALYZE")
+	if err != nil {
+		log.Fatalf("Failed to analyze")
+	}
 	fmt.Printf("Done Pruning %d roots\n", numRemoved)
 }
